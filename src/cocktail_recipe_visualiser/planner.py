@@ -27,7 +27,7 @@ def plan_poster_fallback(
     )
 
 
-def _build_planning_agent(model: str = "openai:gpt-4o"):
+def _build_planning_agent(model: str = "deepseek:deepseek-chat"):
     from pydantic_ai import Agent
 
     return Agent(
@@ -45,7 +45,7 @@ async def plan_poster_with_llm(
     recipe: CocktailRecipe,
     style: str | PosterStyleName,
     *,
-    model: str = "openai:gpt-4o",
+    model: str = "deepseek:deepseek-chat",
     title_override: str | None = None,
 ) -> PosterLayoutPlan:
     style_name = PosterStyleName(str(style))
@@ -75,7 +75,7 @@ def plan_poster_with_llm_sync(
     recipe: CocktailRecipe,
     style: str | PosterStyleName,
     *,
-    model: str = "openai:gpt-4o",
+    model: str = "deepseek:deepseek-chat",
     title_override: str | None = None,
 ) -> PosterLayoutPlan:
     import asyncio
@@ -97,6 +97,6 @@ def plan_poster_with_llm_sync(
         return future.result()
 
 
-def build_pydanticai_agent(model: str = "openai:gpt-4o"):
+def build_pydanticai_agent(model: str = "deepseek:deepseek-chat"):
     """Public alias kept for backward compatibility and documentation."""
     return _build_planning_agent(model)

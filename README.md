@@ -30,6 +30,18 @@ Supported styles:
 - `minimal`
 - `blueprint`
 
+### LLM Planning (optional)
+
+PydanticAI can optionally enhance layout planning via DeepSeek. Set your API key:
+
+```bash
+export DEEPSEEK_API_KEY="sk-..."
+```
+
+Or create a `.env` file in the project root (loaded automatically).
+
+Then use `use_llm=True` in the API. Falls back to deterministic planning if the LLM is unavailable.
+
 ## Python API
 
 ```python

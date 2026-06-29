@@ -13,7 +13,7 @@ def make_poster(
     *,
     title_override: str | None = None,
     use_llm: bool = False,
-    llm_model: str = "openai:gpt-4o",
+    llm_model: str = "deepseek:deepseek-chat",
 ) -> str:
     if use_llm:
         plan = plan_poster_with_llm_sync(
@@ -30,7 +30,7 @@ def make_poster_from_file(
     *,
     title_override: str | None = None,
     use_llm: bool = False,
-    llm_model: str = "openai:gpt-4o",
+    llm_model: str = "deepseek:deepseek-chat",
 ) -> str:
     recipe = CocktailRecipe.from_json_file(path)
     return make_poster(
