@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import logging
+
 from .models import CocktailRecipe, PosterLayoutPlan, PosterStyleName
+
+logger = logging.getLogger(__name__)
 
 
 def plan_poster_fallback(
@@ -19,14 +23,71 @@ def plan_poster_fallback(
     )
 
 
-def build_pydanticai_agent(model: str = "openai:gpt-4o"):
+def _build_planning_agent(model: str = "openai:gpt-4o"):
     from pydantic_ai import Agent
 
     return Agent(
         model=model,
         output_type=PosterLayoutPlan,
         instructions=(
-            "You are an art director for SVG cocktail posters. Return only typed "
-            "layout data. Use the requested supported style and do not write SVG."
+            "You are an art director for SVG cocktail posters. "
+            "Return only typed layout data matching the PosterLayoutPlan schema. "
+            "Use the exact supported style name provided. Do not write SVG."
         ),
     )
+
+
+async def plan_poster_with_llm(
+    recipe: CocktailRecipe,
+    style: str | PosterStyleName,
+    *,
+    model: str = "openai:gpt-4o",
+) -> PosterLayoutPlan:
+    style_name = PosterStyleName(str(style))
+    prompt = (
+        f"Create a poster layout for a cocktail named {recipe.name!r}. "
+        f"Style: {style_name.value}. "
+        f"Glass: {recipe.glass}. "
+        f"Ingredients: {[i.model_dump() for i in recipe.ingredients]}. "
+        f"Steps: {recipe.steps}. "
+        f"Garnish: {recipe.garnish or 'none'}."
+    )
+    try:
+        agent = _build_planning_agent(model)
+        result = await agent.run(prompt)
+        output = result.output
+        if isinstance(output, PosterLayoutPlan):
+            output.style = style_name
+            return output
+    except Exception:
+        logger.debug("PydanticAI planning failed, using fallback", exc_info=True)
+    logger.info("Falling back to deterministic planner for style=%s", style_name.value)
+    return plan_poster_fallback(recipe, style_name)
+
+
+def plan_poster_with_llm_sync(
+    recipe: CocktailRecipe,
+    style: str | PosterStyleName,
+    *,
+    model: str = "openai:gpt-4o",
+) -> PosterLayoutPlan:
+    import asyncio
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(plan_poster_with_llm(recipe, style, model=model))
+
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        future = pool.submit(
+            asyncio.run,
+            plan_poster_with_llm(recipe, style, model=model),
+        )
+        return future.result()
+
+
+def build_pydanticai_agent(model: str = "openai:gpt-4o"):
+    """Public alias kept for backward compatibility and documentation."""
+    return _build_planning_agent(model)

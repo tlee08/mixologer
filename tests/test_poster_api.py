@@ -43,3 +43,46 @@ def test_make_poster_from_file_loads_recipe_json():
     root = parse_svg(svg)
     assert root.tag.endswith("svg")
     assert "Margarita" in svg
+
+
+def test_plan_poster_fallback_produces_plan_for_each_style():
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    recipe = CocktailRecipe(
+        name="Old Fashioned",
+        glass="rocks",
+        ingredients=[
+            Ingredient(name="Whiskey", amount="60 ml"),
+            Ingredient(name="Sugar syrup", amount="5 ml"),
+            Ingredient(name="Angostura", amount="2 dashes"),
+        ],
+        steps=["Stir.", "Strain.", "Express orange."],
+        garnish="Orange twist",
+    )
+
+    for style in SUPPORTED_STYLES:
+        plan = plan_poster_fallback(recipe, style)
+        assert plan.title == recipe.name
+        assert plan.style.value == style
+        assert plan.hero_shape == recipe.glass
+        assert plan.ingredient_heading == "Ingredients"
+        assert plan.method_heading == "Method"
+        assert plan.garnish_note == "Garnish: Orange twist"
+        assert plan.emphasis == "balanced"
+
+
+def test_plan_poster_fallback_no_garnish():
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    recipe = CocktailRecipe(
+        name="No Garnish Drink",
+        glass="highball",
+        ingredients=[
+            Ingredient(name="Vodka", amount="50 ml"),
+            Ingredient(name="Soda", amount="top"),
+        ],
+        steps=["Pour. Serve."],
+    )
+
+    plan = plan_poster_fallback(recipe, "minimal")
+    assert plan.garnish_note is None
