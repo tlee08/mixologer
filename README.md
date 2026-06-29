@@ -23,6 +23,12 @@ Override the display name:
 uv run cocktail-poster --recipe examples/margarita.json --style art_deco --cocktail "Summer Margarita" --out poster.svg
 ```
 
+Customise layout and emphasis:
+
+```bash
+uv run cocktail-poster --recipe examples/margarita.json --style bauhaus --emphasis title-heavy --layout stacked --out poster.svg
+```
+
 Supported styles:
 
 - `bauhaus`
@@ -40,7 +46,13 @@ export DEEPSEEK_API_KEY="sk-..."
 
 Or create a `.env` file in the project root (loaded automatically).
 
-Then use `use_llm=True` in the API. Falls back to deterministic planning if the LLM is unavailable.
+Then use `--use-llm` from the CLI (falls back to deterministic planning on failure):
+
+```bash
+uv run cocktail-poster --recipe examples/margarita.json --style art_deco --use-llm --out poster.svg
+```
+
+Or `use_llm=True` from the Python API.
 
 ## Python API
 
