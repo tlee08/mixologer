@@ -1,0 +1,18 @@
+{
+  "name": "Margarita",
+  "glass": "coupe",
+  "ingredients": [
+    {"name": "Tequila", "amount": "45 ml"},
+    {"name": "Cointreau", "amount": "20 ml"},
+    {"name": "Lime juice", "amount": "25 ml"},
+    {"name": "Agave syrup", "amount": "10 ml"},
+    {"name": "Salt", "amount": "rim"}
+  ],
+  "steps": [
+    "Salt half the rim of a chilled coupe.",
+    "Shake tequila, Cointreau, lime juice, and agave with ice.",
+    "Fine strain into the glass.",
+    "Garnish with a lime wheel."
+  ],
+  "garnish": "Lime wheel"
+}
