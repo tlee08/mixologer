@@ -134,3 +134,44 @@ def test_get_style_raises_for_unsupported_style():
 
     with pytest.raises(ValueError, match="Unsupported style"):
         get_style("nonexistent_style")
+
+
+def test_glass_icon_varies_by_glass_type():
+    recipe_coupe = CocktailRecipe(
+        name="Coupe Drink",
+        glass="coupe",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=["Shake."],
+    )
+    recipe_rocks = CocktailRecipe(
+        name="Rocks Drink",
+        glass="rocks",
+        ingredients=[Ingredient(name="Whiskey", amount="60 ml")],
+        steps=["Stir."],
+    )
+    recipe_highball = CocktailRecipe(
+        name="Highball Drink",
+        glass="highball",
+        ingredients=[Ingredient(name="Vodka", amount="50 ml")],
+        steps=["Pour."],
+    )
+
+    svg_coupe = make_poster(recipe_coupe, style="minimal")
+    svg_rocks = make_poster(recipe_rocks, style="minimal")
+    svg_highball = make_poster(recipe_highball, style="minimal")
+
+    root_coupe = parse_svg(svg_coupe)
+    root_rocks = parse_svg(svg_rocks)
+    root_highball = parse_svg(svg_highball)
+
+    def glass_paths(root):
+        group = root.find(".//{http://www.w3.org/2000/svg}g[@id='glass-icon']")
+        return [p.get("d") for p in group.findall("{http://www.w3.org/2000/svg}path")]
+
+    paths_coupe = glass_paths(root_coupe)
+    paths_rocks = glass_paths(root_rocks)
+    paths_highball = glass_paths(root_highball)
+
+    assert paths_coupe != paths_rocks, "coupe and rocks glass paths should differ"
+    assert paths_coupe != paths_highball, "coupe and highball glass paths should differ"
+    assert paths_rocks != paths_highball, "rocks and highball glass paths should differ"

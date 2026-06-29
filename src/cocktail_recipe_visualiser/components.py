@@ -44,13 +44,69 @@ def add_title_block(
 def add_glass_icon(
     root: Element, plan: PosterLayoutPlan, tokens: StyleTokens
 ) -> None:
+    glass = plan.hero_shape.lower()
+    shape = GLASS_SHAPES.get(glass, GLASS_SHAPES["coupe"])
+
     group = SubElement(root, "g", {"id": "glass-icon"})
-    SubElement(group, "path", {"d": "M430 430 L770 430 L710 900 L490 900 Z", "fill": "none", "stroke": tokens.ink, "stroke-width": "10"})
-    SubElement(group, "path", {"d": "M500 570 L700 570 L675 830 L525 830 Z", "fill": tokens.accent, "opacity": "0.38"})
-    SubElement(group, "line", {"x1": "600", "y1": "900", "x2": "600", "y2": "1050", "stroke": tokens.ink, "stroke-width": "10"})
-    SubElement(group, "line", {"x1": "495", "y1": "1050", "x2": "705", "y2": "1050", "stroke": tokens.ink, "stroke-width": "10"})
-    label = SubElement(group, "text", {"x": "460", "y": "1125", "fill": tokens.ink, "font-size": "28", "font-family": tokens.font_family})
+    SubElement(group, "path", {
+        "d": shape["outline"],
+        "fill": "none", "stroke": tokens.ink, "stroke-width": "10",
+    })
+    SubElement(group, "path", {
+        "d": shape["fill"],
+        "fill": tokens.accent, "opacity": "0.38",
+    })
+    if "stem" in shape:
+        SubElement(group, "line", {
+            "x1": str(shape["stem"][0]), "y1": str(shape["stem"][1]),
+            "x2": str(shape["stem"][2]), "y2": str(shape["stem"][3]),
+            "stroke": tokens.ink, "stroke-width": "10",
+        })
+    if "base" in shape:
+        SubElement(group, "line", {
+            "x1": str(shape["base"][0]), "y1": str(shape["base"][1]),
+            "x2": str(shape["base"][2]), "y2": str(shape["base"][3]),
+            "stroke": tokens.ink, "stroke-width": "10",
+        })
+    label = SubElement(group, "text", {
+        "x": str(shape["label_x"]), "y": str(shape["label_y"]),
+        "fill": tokens.ink, "font-size": "28", "font-family": tokens.font_family,
+    })
     label.text = plan.hero_shape
+
+
+GLASS_SHAPES = {
+    "coupe": {
+        "outline": "M430 430 L770 430 L710 900 L490 900 Z",
+        "fill": "M500 570 L700 570 L675 830 L525 830 Z",
+        "stem": (600, 900, 600, 1050),
+        "base": (495, 1050, 705, 1050),
+        "label_x": 460,
+        "label_y": 1125,
+    },
+    "rocks": {
+        "outline": "M420 430 L780 430 L740 700 L460 700 Z",
+        "fill": "M475 520 L725 520 L700 660 L500 660 Z",
+        "base": (460, 700, 740, 700),
+        "label_x": 460,
+        "label_y": 770,
+    },
+    "highball": {
+        "outline": "M495 350 L705 350 L680 970 L520 970 Z",
+        "fill": "M520 480 L680 480 L665 920 L535 920 Z",
+        "base": (520, 970, 680, 970),
+        "label_x": 460,
+        "label_y": 1040,
+    },
+    "martini": {
+        "outline": "M400 430 L800 430 L600 730 Z",
+        "fill": "M460 480 L740 480 L600 690 Z",
+        "stem": (600, 730, 600, 1050),
+        "base": (500, 1050, 700, 1050),
+        "label_x": 460,
+        "label_y": 1125,
+    },
+}
 
 
 def add_text_list(
