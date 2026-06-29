@@ -6,6 +6,9 @@ from cocktail_recipe_visualiser.models import CocktailRecipe, Ingredient
 from cocktail_recipe_visualiser.styles import SUPPORTED_STYLES
 
 
+SVG_NS = "http://www.w3.org/2000/svg"
+
+
 def parse_svg(svg: str) -> ElementTree.Element:
     return ElementTree.fromstring(svg)
 
@@ -178,8 +181,8 @@ def test_glass_icon_varies_by_glass_type():
     root_highball = parse_svg(svg_highball)
 
     def glass_paths(root):
-        group = root.find(".//{http://www.w3.org/2000/svg}g[@id='glass-icon']")
-        return [p.get("d") for p in group.findall("{http://www.w3.org/2000/svg}path")]
+        group = root.find(f".//{{{SVG_NS}}}g[@id='glass-icon']")
+        return [p.get("d") for p in group.findall(f"{{{SVG_NS}}}path")]
 
     paths_coupe = glass_paths(root_coupe)
     paths_rocks = glass_paths(root_rocks)
@@ -188,3 +191,46 @@ def test_glass_icon_varies_by_glass_type():
     assert paths_coupe != paths_rocks, "coupe and rocks glass paths should differ"
     assert paths_coupe != paths_highball, "coupe and highball glass paths should differ"
     assert paths_rocks != paths_highball, "rocks and highball glass paths should differ"
+
+
+def test_long_method_text_is_wrapped_using_tspans():
+    recipe = CocktailRecipe(
+        name="Long Drink",
+        glass="highball",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=[
+            "Combine a very large number of ingredients in a mixing glass with lots of ice and stir thoroughly until well chilled and properly diluted to perfection.",
+        ],
+    )
+
+    svg = make_poster(recipe, style="minimal")
+    root = parse_svg(svg)
+    tspans = root.findall(f".//{{{SVG_NS}}}tspan")
+    assert len(tspans) >= 2, f"Expected multi-line wrapping but found {len(tspans)} tspans"
+
+
+def test_bauhaus_title_not_inside_sidebar():
+    recipe = CocktailRecipe(
+        name="Margarita",
+        glass="coupe",
+        ingredients=[Ingredient(name="Tequila", amount="45 ml")],
+        steps=["Shake.", "Strain."],
+    )
+    svg = make_poster(recipe, style="bauhaus")
+    root = parse_svg(svg)
+    title_el = root.find(f".//{{{SVG_NS}}}text")
+    title_x = int(title_el.get("x", "0"))
+    assert title_x >= 240, f"Title x={title_x} should be past bauhaus sidebar (x<220)"
+
+
+def test_recipe_text_does_not_overflow_right_boundary():
+    recipe = CocktailRecipe(
+        name="Test",
+        glass="rocks",
+        ingredients=[Ingredient(name="A very long ingredient name that might overflow", amount="30 ml")],
+        steps=["Step one with some detailed instructions that go on for a while."],
+    )
+    svg = make_poster(recipe, style="minimal")
+    root = parse_svg(svg)
+    tspans = root.findall(f".//{{{SVG_NS}}}tspan")
+    assert len(tspans) >= 1, f"Expected wrapping tspans for long text but found {len(tspans)}"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from xml.etree.ElementTree import Element, SubElement
 
@@ -7,72 +8,223 @@ from .models import CocktailRecipe, PosterLayoutPlan, StyleTokens
 
 
 POSTER_SIZE = (1200, 1800)
+SVG_NS = "http://www.w3.org/2000/svg"
 
+# ── frame-aware layout margins ──────────────────────────────────────────────
+
+_FRAME_MARGIN_LEFT: dict[str, int] = {
+    "asymmetric": 260,  # past the 220px bauhaus sidebar + 40px gap
+    "ornate": 150,       # past the 105px inner border + 45px gap
+    "technical": 120,
+    "quiet": 120,
+}
+
+_FRAME_MARGIN_RIGHT: dict[str, int] = {
+    "asymmetric": 40,
+    "ornate": 140,
+    "technical": 120,
+    "quiet": 120,
+}
+
+_GLASS_CENTER_X: dict[str, int] = {
+    "asymmetric": 730,  # centred in remaining ~920px
+    "ornate": 600,
+    "technical": 600,
+    "quiet": 600,
+}
+
+
+def _margin_left(frame: str) -> int:
+    return _FRAME_MARGIN_LEFT.get(frame, 120)
+
+
+def _margin_right(frame: str) -> int:
+    return _FRAME_MARGIN_RIGHT.get(frame, 120)
+
+
+def _glass_center_x(frame: str) -> int:
+    return _GLASS_CENTER_X.get(frame, 600)
+
+
+def _content_width(frame: str) -> int:
+    return POSTER_SIZE[0] - _margin_left(frame) - _margin_right(frame)
+
+
+# ── text wrapping ────────────────────────────────────────────────────────────
+
+def wrap_text(
+    text: str,
+    max_chars: int = 32,
+) -> list[str]:
+    """Break *text* into lines no longer than *max_chars* at word boundaries."""
+    if len(text) <= max_chars:
+        return [text]
+
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if len(candidate) <= max_chars:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+
+    if current:
+        lines.append(current)
+
+    return lines
+
+
+_CHAR_WIDTH_PROPORTIONAL = 0.55
+_CHAR_WIDTH_MONOSPACE = 0.62
+
+
+def _max_chars_for_width(font_size: int, available_width: int, font_family: str) -> int:
+    ratio = _CHAR_WIDTH_MONOSPACE if "mono" in font_family.lower() else _CHAR_WIDTH_PROPORTIONAL
+    return max(12, math.floor(available_width / (font_size * ratio)))
+
+
+# ── background ────────────────────────────────────────────────────────────────
 
 def add_background(root: Element, tokens: StyleTokens) -> None:
-    SubElement(root, "rect", {"x": "0", "y": "0", "width": "1200", "height": "1800", "fill": tokens.background})
+    SubElement(root, "rect", {
+        "x": "0", "y": "0",
+        "width": str(POSTER_SIZE[0]), "height": str(POSTER_SIZE[1]),
+        "fill": tokens.background,
+    })
 
+
+# ── frame ────────────────────────────────────────────────────────────────────
 
 def add_frame(root: Element, tokens: StyleTokens) -> None:
     if tokens.frame == "ornate":
-        SubElement(root, "rect", {"x": "70", "y": "70", "width": "1060", "height": "1660", "fill": "none", "stroke": tokens.accent, "stroke-width": "8"})
-        SubElement(root, "rect", {"x": "105", "y": "105", "width": "990", "height": "1590", "fill": "none", "stroke": tokens.accent, "stroke-width": "2"})
+        SubElement(root, "rect", {
+            "x": "70", "y": "70", "width": "1060", "height": "1660",
+            "fill": "none", "stroke": tokens.accent, "stroke-width": "8",
+        })
+        SubElement(root, "rect", {
+            "x": "105", "y": "105", "width": "990", "height": "1590",
+            "fill": "none", "stroke": tokens.accent, "stroke-width": "2",
+        })
     elif tokens.frame == "technical":
         for x in range(0, POSTER_SIZE[0], 120):
-            SubElement(root, "line", {"x1": str(x), "y1": "0", "x2": str(x), "y2": "1800", "stroke": tokens.muted, "stroke-width": "1"})
+            SubElement(root, "line", {
+                "x1": str(x), "y1": "0",
+                "x2": str(x), "y2": str(POSTER_SIZE[1]),
+                "stroke": tokens.muted, "stroke-width": "1",
+            })
         for y in range(0, POSTER_SIZE[1], 120):
-            SubElement(root, "line", {"x1": "0", "y1": str(y), "x2": "1200", "y2": str(y), "stroke": tokens.muted, "stroke-width": "1"})
-        SubElement(root, "rect", {"x": "60", "y": "60", "width": "1080", "height": "1680", "fill": "none", "stroke": tokens.accent, "stroke-width": "3"})
+            SubElement(root, "line", {
+                "x1": "0", "y1": str(y),
+                "x2": str(POSTER_SIZE[0]), "y2": str(y),
+                "stroke": tokens.muted, "stroke-width": "1",
+            })
+        SubElement(root, "rect", {
+            "x": "60", "y": "60", "width": "1080", "height": "1680",
+            "fill": "none", "stroke": tokens.accent, "stroke-width": "3",
+        })
     elif tokens.frame == "asymmetric":
-        SubElement(root, "rect", {"x": "0", "y": "0", "width": "220", "height": "1800", "fill": tokens.muted})
-        SubElement(root, "circle", {"cx": "1010", "cy": "250", "r": "110", "fill": tokens.secondary})
-        SubElement(root, "rect", {"x": "890", "y": "1410", "width": "210", "height": "210", "fill": tokens.accent})
+        SubElement(root, "rect", {
+            "x": "0", "y": "0", "width": "220", "height": str(POSTER_SIZE[1]),
+            "fill": tokens.muted,
+        })
+        SubElement(root, "circle", {
+            "cx": "1010", "cy": "250", "r": "110", "fill": tokens.secondary,
+        })
+        SubElement(root, "rect", {
+            "x": "890", "y": "1410", "width": "210", "height": "210",
+            "fill": tokens.accent,
+        })
     else:
-        SubElement(root, "line", {"x1": "120", "y1": "150", "x2": "1080", "y2": "150", "stroke": tokens.accent, "stroke-width": "2"})
-        SubElement(root, "line", {"x1": "120", "y1": "1650", "x2": "1080", "y2": "1650", "stroke": tokens.accent, "stroke-width": "2"})
+        SubElement(root, "line", {
+            "x1": "120", "y1": "150", "x2": "1080", "y2": "150",
+            "stroke": tokens.accent, "stroke-width": "2",
+        })
+        SubElement(root, "line", {
+            "x1": "120", "y1": str(POSTER_SIZE[1] - 150),
+            "x2": "1080", "y2": str(POSTER_SIZE[1] - 150),
+            "stroke": tokens.accent, "stroke-width": "2",
+        })
 
+
+# ── title block ──────────────────────────────────────────────────────────────
 
 def add_title_block(
     root: Element, plan: PosterLayoutPlan, tokens: StyleTokens
 ) -> None:
-    title = SubElement(root, "text", {"x": "120", "y": "250", "fill": tokens.ink, "font-size": "92", "font-family": tokens.font_family, "font-weight": "700"})
+    ml = _margin_left(tokens.frame)
+    title = SubElement(root, "text", {
+        "x": str(ml), "y": "250",
+        "fill": tokens.ink, "font-size": "92", "font-family": tokens.font_family,
+        "font-weight": "700",
+    })
     title.text = plan.title
-    subtitle = SubElement(root, "text", {"x": "125", "y": "320", "fill": tokens.accent, "font-size": "34", "font-family": tokens.font_family})
+    subtitle = SubElement(root, "text", {
+        "x": str(ml + 5), "y": "320",
+        "fill": tokens.accent, "font-size": "34", "font-family": tokens.font_family,
+    })
     subtitle.text = plan.subtitle
 
+
+# ── glass icon ───────────────────────────────────────────────────────────────
 
 def add_glass_icon(
     root: Element, plan: PosterLayoutPlan, tokens: StyleTokens
 ) -> None:
     glass = plan.hero_shape.lower()
     shape = GLASS_SHAPES.get(glass, GLASS_SHAPES["coupe"])
+    cx = _glass_center_x(tokens.frame)
 
     group = SubElement(root, "g", {"id": "glass-icon"})
     SubElement(group, "path", {
-        "d": shape["outline"],
+        "d": _recenter_path(shape["outline"], cx),
         "fill": "none", "stroke": tokens.ink, "stroke-width": "10",
     })
     SubElement(group, "path", {
-        "d": shape["fill"],
+        "d": _recenter_path(shape["fill"], cx),
         "fill": tokens.accent, "opacity": "0.38",
     })
+
     if "stem" in shape:
+        dx = cx - 600
+        stem = shape["stem"]
         SubElement(group, "line", {
-            "x1": str(shape["stem"][0]), "y1": str(shape["stem"][1]),
-            "x2": str(shape["stem"][2]), "y2": str(shape["stem"][3]),
+            "x1": str(stem[0] + dx), "y1": str(stem[1]),
+            "x2": str(stem[2] + dx), "y2": str(stem[3]),
             "stroke": tokens.ink, "stroke-width": "10",
         })
     if "base" in shape:
+        dx = cx - 600
+        base = shape["base"]
         SubElement(group, "line", {
-            "x1": str(shape["base"][0]), "y1": str(shape["base"][1]),
-            "x2": str(shape["base"][2]), "y2": str(shape["base"][3]),
+            "x1": str(base[0] + dx), "y1": str(base[1]),
+            "x2": str(base[2] + dx), "y2": str(base[3]),
             "stroke": tokens.ink, "stroke-width": "10",
         })
+
     label = SubElement(group, "text", {
-        "x": str(shape["label_x"]), "y": str(shape["label_y"]),
+        "x": str(cx - 140), "y": str(shape["label_y"]),
         "fill": tokens.ink, "font-size": "28", "font-family": tokens.font_family,
     })
     label.text = plan.hero_shape
+
+
+def _recenter_path(d: str, cx: int) -> str:
+    """Shift a path string horizontally so its centre lands at *cx*."""
+    dx = cx - 600
+    parts = d.split()
+    result: list[str] = []
+    for token in parts:
+        try:
+            num = float(token)
+            result.append(str(int(num + dx)))
+        except ValueError:
+            result.append(token)
+    return " ".join(result)
 
 
 GLASS_SHAPES = {
@@ -109,6 +261,45 @@ GLASS_SHAPES = {
 }
 
 
+# ── text list with wrapping ──────────────────────────────────────────────────
+
+def _add_wrapped_text_element(
+    root: Element,
+    text: str,
+    *,
+    x: int,
+    y: int,
+    max_chars: int,
+    font_size: int,
+    font_family: str,
+    fill: str,
+    leading: int,
+    bold: bool = False,
+) -> int:
+    """Add a wrapped multi-line <text> element. Returns the next free y."""
+    lines = wrap_text(text, max_chars)
+    if len(lines) == 1:
+        node = SubElement(root, "text", {
+            "x": str(x), "y": str(y),
+            "fill": fill, "font-size": str(font_size), "font-family": font_family,
+            **({"font-weight": "700"} if bold else {}),
+        })
+        node.text = lines[0]
+        return y + leading
+
+    text_el = SubElement(root, "text", {
+        "x": str(x), "y": str(y),
+        "fill": fill, "font-size": str(font_size), "font-family": font_family,
+        **({"font-weight": "700"} if bold else {}),
+    })
+    for idx, line in enumerate(lines):
+        tspan = SubElement(text_el, "tspan", {"x": str(x)})
+        if idx > 0:
+            tspan.set("dy", str(leading))
+        tspan.text = line
+    return y + leading * len(lines)
+
+
 def add_text_list(
     root: Element,
     heading: str,
@@ -117,15 +308,35 @@ def add_text_list(
     x: int,
     y: int,
     tokens: StyleTokens,
-) -> None:
-    heading_node = SubElement(root, "text", {"x": str(x), "y": str(y), "fill": tokens.accent, "font-size": "34", "font-family": tokens.font_family, "font-weight": "700"})
-    heading_node.text = heading.upper()
-    current_y = y + 58
-    for line in lines:
-        node = SubElement(root, "text", {"x": str(x), "y": str(current_y), "fill": tokens.ink, "font-size": "30", "font-family": tokens.font_family})
-        node.text = line
-        current_y += 48
+    heading_font_size: int = 34,
+    body_font_size: int = 30,
+    body_leading: int = 48,
+    heading_leading: int = 58,
+) -> int:
+    """Add a headed list. Returns the y after the last list line."""
+    available_w = POSTER_SIZE[0] - x - _margin_right(tokens.frame)
+    max_heading_chars = _max_chars_for_width(heading_font_size, available_w, tokens.font_family)
+    max_body_chars = _max_chars_for_width(body_font_size, available_w, tokens.font_family)
 
+    cy = _add_wrapped_text_element(
+        root, heading.upper(),
+        x=x, y=y, max_chars=max_heading_chars,
+        font_size=heading_font_size, font_family=tokens.font_family,
+        fill=tokens.accent, leading=heading_leading, bold=True,
+    )
+
+    for line in lines:
+        cy = _add_wrapped_text_element(
+            root, line,
+            x=x, y=cy, max_chars=max_body_chars,
+            font_size=body_font_size, font_family=tokens.font_family,
+            fill=tokens.ink, leading=body_leading,
+        )
+
+    return cy
+
+
+# ── recipe sections ──────────────────────────────────────────────────────────
 
 def add_recipe_sections(
     root: Element,
@@ -133,10 +344,36 @@ def add_recipe_sections(
     plan: PosterLayoutPlan,
     tokens: StyleTokens,
 ) -> None:
+    frame = tokens.frame
+    ml = _margin_left(frame)
+
     ingredient_lines = [f"{item.amount}  {item.name}" for item in recipe.ingredients]
     method_lines = [f"{index}. {step}" for index, step in enumerate(recipe.steps, start=1)]
-    add_text_list(root, plan.ingredient_heading, ingredient_lines, x=120, y=1230, tokens=tokens)
-    add_text_list(root, plan.method_heading, method_lines, x=620, y=1230, tokens=tokens)
+
+    col_gap = 80
+    avail_total = _content_width(frame) - col_gap
+    col_width = avail_total // 2
+    col2_x = ml + col_width + col_gap
+
+    start_y = 1230
+
+    cy_left = add_text_list(
+        root, plan.ingredient_heading, ingredient_lines,
+        x=ml, y=start_y, tokens=tokens,
+    )
+    cy_right = add_text_list(
+        root, plan.method_heading, method_lines,
+        x=col2_x, y=start_y, tokens=tokens,
+    )
+
+    garnish_y = max(cy_left, cy_right) + 60
+
     if plan.garnish_note:
-        node = SubElement(root, "text", {"x": "120", "y": "1620", "fill": tokens.accent, "font-size": "30", "font-family": tokens.font_family})
-        node.text = plan.garnish_note
+        available_w = POSTER_SIZE[0] - ml - _margin_right(frame)
+        max_chars = _max_chars_for_width(30, available_w, tokens.font_family)
+        _add_wrapped_text_element(
+            root, plan.garnish_note,
+            x=ml, y=garnish_y, max_chars=max_chars,
+            font_size=30, font_family=tokens.font_family,
+            fill=tokens.accent, leading=48,
+        )
