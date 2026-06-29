@@ -2,8 +2,6 @@
 
 Generate SVG cocktail recipe posters from a typed recipe and a named poster style.
 
-This package is being rebuilt as an SVG-first poster maker. The old raster prototype remains in the repo only as historical reference.
-
 ## Quick Start
 
 Install/sync with uv:
@@ -16,6 +14,12 @@ Generate a poster:
 
 ```bash
 uv run cocktail-poster --recipe examples/margarita.json --style bauhaus --out poster.svg
+```
+
+Override the display name:
+
+```bash
+uv run cocktail-poster --recipe examples/margarita.json --style art_deco --cocktail "Summer Margarita" --out poster.svg
 ```
 
 Supported styles:
@@ -48,6 +52,7 @@ recipe = CocktailRecipe(
 
 svg = make_poster(recipe, style="bauhaus")
 svg = make_poster(recipe, style="art_deco", use_llm=True)  # PydanticAI planning
+svg = make_poster(recipe, style="minimal", title_override="Summer Negroni")  # custom title
 ```
 
 ## Development

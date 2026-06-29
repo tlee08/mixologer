@@ -11,13 +11,16 @@ def make_poster(
     recipe: CocktailRecipe,
     style: str | PosterStyleName = "minimal",
     *,
+    title_override: str | None = None,
     use_llm: bool = False,
     llm_model: str = "openai:gpt-4o",
 ) -> str:
     if use_llm:
-        plan = plan_poster_with_llm_sync(recipe, style, model=llm_model)
+        plan = plan_poster_with_llm_sync(
+            recipe, style, model=llm_model, title_override=title_override
+        )
     else:
-        plan = plan_poster_fallback(recipe, style)
+        plan = plan_poster_fallback(recipe, style, title_override=title_override)
     return render_poster_svg(recipe, plan)
 
 
@@ -25,8 +28,11 @@ def make_poster_from_file(
     path: str | Path,
     style: str | PosterStyleName = "minimal",
     *,
+    title_override: str | None = None,
     use_llm: bool = False,
     llm_model: str = "openai:gpt-4o",
 ) -> str:
     recipe = CocktailRecipe.from_json_file(path)
-    return make_poster(recipe, style, use_llm=use_llm, llm_model=llm_model)
+    return make_poster(
+        recipe, style, title_override=title_override, use_llm=use_llm, llm_model=llm_model
+    )

@@ -10,6 +10,32 @@ def parse_svg(svg: str) -> ElementTree.Element:
     return ElementTree.fromstring(svg)
 
 
+def test_cocktail_recipe_parses_from_json():
+    raw = (
+        '{"name": "Margarita", "glass": "coupe",'
+        '"ingredients": [{"name": "Tequila", "amount": "45 ml"}],'
+        '"steps": ["Shake."], "garnish": "Lime wheel"}'
+    )
+    recipe = CocktailRecipe.model_validate_json(raw)
+    assert recipe.name == "Margarita"
+    assert recipe.glass == "coupe"
+    assert len(recipe.ingredients) == 1
+    assert recipe.ingredients[0].name == "Tequila"
+    assert recipe.ingredients[0].amount == "45 ml"
+    assert recipe.steps == ["Shake."]
+    assert recipe.garnish == "Lime wheel"
+
+
+def test_cocktail_recipe_from_json_file_roundtrips():
+    recipe = CocktailRecipe.from_json_file(Path("examples/margarita.json"))
+    assert recipe.name == "Margarita"
+    assert recipe.glass == "coupe"
+    assert len(recipe.ingredients) == 5
+    assert recipe.ingredients[0].name == "Tequila"
+    assert len(recipe.steps) == 4
+    assert recipe.garnish == "Lime wheel"
+
+
 def test_supported_styles_are_the_initial_four():
     assert set(SUPPORTED_STYLES) == {"bauhaus", "art_deco", "minimal", "blueprint"}
 
@@ -86,3 +112,25 @@ def test_plan_poster_fallback_no_garnish():
 
     plan = plan_poster_fallback(recipe, "minimal")
     assert plan.garnish_note is None
+
+
+def test_plan_poster_fallback_with_title_override():
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    recipe = CocktailRecipe(
+        name="Old Fashioned",
+        glass="rocks",
+        ingredients=[Ingredient(name="Whiskey", amount="60 ml")],
+        steps=["Stir."],
+    )
+
+    plan = plan_poster_fallback(recipe, "bauhaus", title_override="Custom Name")
+    assert plan.title == "Custom Name"
+
+
+def test_get_style_raises_for_unsupported_style():
+    import pytest
+    from cocktail_recipe_visualiser.styles import get_style
+
+    with pytest.raises(ValueError, match="Unsupported style"):
+        get_style("nonexistent_style")
