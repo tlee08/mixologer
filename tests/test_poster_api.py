@@ -234,3 +234,33 @@ def test_recipe_text_does_not_overflow_right_boundary():
     root = parse_svg(svg)
     tspans = root.findall(f".//{{{SVG_NS}}}tspan")
     assert len(tspans) >= 1, f"Expected wrapping tspans for long text but found {len(tspans)}"
+
+
+def test_glass_stem_attaches_to_cup_in_all_styles():
+    """Regression: _recenter_path must not shift y-coordinates."""
+    import re
+
+    recipe = CocktailRecipe(
+        name="Test",
+        glass="coupe",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=["Shake."],
+    )
+
+    for style in SUPPORTED_STYLES:
+        svg = make_poster(recipe, style=style)
+        root = parse_svg(svg)
+        group = root.find(f".//{{{SVG_NS}}}g[@id='glass-icon']")
+        outline = group.findall(f"{{{SVG_NS}}}path")[0].get("d")
+        lines = group.findall(f"{{{SVG_NS}}}line")
+        if not lines:
+            continue
+
+        nums = [int(x) for x in re.findall(r"-?\d+", outline)]
+        y_coords = [nums[i] for i in range(1, len(nums), 2)]
+        cup_bottom = max(y_coords)
+
+        stem_top = int(lines[0].get("y1"))
+        assert cup_bottom == stem_top, (
+            f"{style}: cup bottom y={cup_bottom} but stem top y={stem_top}"
+        )

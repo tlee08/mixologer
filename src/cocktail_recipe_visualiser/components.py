@@ -216,14 +216,25 @@ def add_glass_icon(
 def _recenter_path(d: str, cx: int) -> str:
     """Shift a path string horizontally so its centre lands at *cx*."""
     dx = cx - 600
-    parts = d.split()
+    if dx == 0:
+        return d
+
+    import re
+    normalized = re.sub(r"([A-Za-z])([\d.\-])", r"\1 \2", d)
+    parts = normalized.split()
     result: list[str] = []
+    coord_index = 0
     for token in parts:
         try:
             num = float(token)
-            result.append(str(int(num + dx)))
+            if coord_index % 2 == 0:
+                result.append(str(int(num + dx)))
+            else:
+                result.append(str(int(num)))
+            coord_index += 1
         except ValueError:
             result.append(token)
+            coord_index = 0
     return " ".join(result)
 
 
