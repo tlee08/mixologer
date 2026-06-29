@@ -1,0 +1,16 @@
+{
+  "name": "Negroni",
+  "glass": "rocks",
+  "ingredients": [
+    {"name": "Gin", "amount": "30 ml"},
+    {"name": "Campari", "amount": "30 ml"},
+    {"name": "Sweet vermouth", "amount": "30 ml"}
+  ],
+  "steps": [
+    "Combine gin, Campari, and sweet vermouth in a mixing glass.",
+    "Add ice and stir for 20-30 seconds.",
+    "Strain over a large ice cube in a rocks glass.",
+    "Express an orange peel over the drink and drop it in."
+  ],
+  "garnish": "Orange peel"
+}

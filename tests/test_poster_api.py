@@ -36,6 +36,19 @@ def test_cocktail_recipe_from_json_file_roundtrips():
     assert recipe.garnish == "Lime wheel"
 
 
+def test_cocktail_recipe_from_negroni_json():
+    recipe = CocktailRecipe.from_json_file(Path("examples/negroni.json"))
+    assert recipe.name == "Negroni"
+    assert recipe.glass == "rocks"
+    assert len(recipe.ingredients) == 3
+    assert recipe.garnish == "Orange peel"
+
+    svg = make_poster(recipe, style="bauhaus")
+    root = parse_svg(svg)
+    assert "Negroni" in svg
+    assert "rocks" in svg
+
+
 def test_supported_styles_are_the_initial_four():
     assert set(SUPPORTED_STYLES) == {"bauhaus", "art_deco", "minimal", "blueprint"}
 

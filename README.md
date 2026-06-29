@@ -14,6 +14,7 @@ Generate a poster:
 
 ```bash
 uv run cocktail-poster --recipe examples/margarita.json --style bauhaus --out poster.svg
+uv run cocktail-poster --recipe examples/negroni.json --style art_deco --out negroni.svg
 ```
 
 Override the display name:
