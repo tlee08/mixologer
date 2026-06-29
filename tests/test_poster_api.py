@@ -264,3 +264,101 @@ def test_glass_stem_attaches_to_cup_in_all_styles():
         assert cup_bottom == stem_top, (
             f"{style}: cup bottom y={cup_bottom} but stem top y={stem_top}"
         )
+
+
+# ── emphasis / layout_variant / garnish_style tests ───────────────────────────
+
+def test_emphasis_changes_title_font_size():
+    """Different emphasis values alter the title's font-size."""
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    recipe = CocktailRecipe(
+        name="Test",
+        glass="coupe",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=["Shake."],
+    )
+
+    font_sizes = set()
+    for emphasis in ("title-heavy", "visual", "balanced", "minimalist"):
+        plan = plan_poster_fallback(recipe, "minimal")
+        plan.emphasis = emphasis
+        svg = make_poster(recipe, style="minimal", plan=plan)
+        root = parse_svg(svg)
+        title = root.find(f".//{{{SVG_NS}}}text")
+        font_sizes.add(title.get("font-size", "92"))
+
+    assert len(font_sizes) >= 2, f"Expected different font sizes per emphasis, got {font_sizes}"
+
+
+def test_layout_variant_stacked_puts_method_below_ingredients():
+    """Stacked layout: method section y > ingredient section y (not side-by-side)."""
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    recipe = CocktailRecipe(
+        name="Test",
+        glass="rocks",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=["Step one.", "Step two."],
+    )
+    plan = plan_poster_fallback(recipe, "minimal")
+    plan.layout_variant = "stacked"
+
+    svg = make_poster(recipe, style="minimal", plan=plan)
+    root = parse_svg(svg)
+    all_text = root.findall(f".//{{{SVG_NS}}}text")
+    y_positions = [(int(t.get("y", "0")), (t.text or (t.find(f"{{{SVG_NS}}}tspan").text if t.find(f"{{{SVG_NS}}}tspan") is not None else t.text or "")))
+                   for t in all_text if t.text or len(t) > 0]
+    ing_ys = [y for y, txt in y_positions if "INGREDIENTS" in (txt or "")]
+    meth_ys = [y for y, txt in y_positions if "METHOD" in (txt or "")]
+    assert ing_ys and meth_ys, "Could not find INGREDIENTS or METHOD headings"
+    assert meth_ys[0] > ing_ys[0], f"Stacked: method y={meth_ys[0]} should be below ingredients y={ing_ys[0]}"
+
+
+def test_garnish_style_creates_visual_element():
+    """A garnish_style other than 'text' creates SVG path/shape elements."""
+    recipe = CocktailRecipe(
+        name="Citrus Drink",
+        glass="coupe",
+        ingredients=[Ingredient(name="Gin", amount="30 ml")],
+        steps=["Shake."],
+        garnish="Lime wheel",
+    )
+
+    svg = make_poster(recipe, style="minimal")
+    root = parse_svg(svg)
+    garnish_group = root.find(f".//{{{SVG_NS}}}g[@id='garnish-callout']")
+    assert garnish_group is not None, "Expected garnish-callout group for visual garnish"
+    garnish_paths = garnish_group.findall(f"{{{SVG_NS}}}path") + garnish_group.findall(f"{{{SVG_NS}}}circle")
+    assert len(garnish_paths) >= 1, "Expected visual garnish shapes"
+
+
+def test_plan_poster_fallback_detects_garnish_style():
+    """Fallback planner picks garnish_style based on garnish text."""
+    from cocktail_recipe_visualiser.planner import plan_poster_fallback
+
+    citrus = CocktailRecipe(
+        name="Drink", glass="coupe",
+        ingredients=[Ingredient(name="A", amount="1 ml")],
+        steps=["S."], garnish="Lime wheel",
+    )
+    peel = CocktailRecipe(
+        name="Drink", glass="coupe",
+        ingredients=[Ingredient(name="A", amount="1 ml")],
+        steps=["S."], garnish="Orange peel",
+    )
+    herb = CocktailRecipe(
+        name="Drink", glass="coupe",
+        ingredients=[Ingredient(name="A", amount="1 ml")],
+        steps=["S."], garnish="Mint sprig",
+    )
+    none_g = CocktailRecipe(
+        name="Drink", glass="coupe",
+        ingredients=[Ingredient(name="A", amount="1 ml")],
+        steps=["S."],
+    )
+
+    assert plan_poster_fallback(citrus, "minimal").garnish_style == "citrus_wheel"
+    assert plan_poster_fallback(peel, "minimal").garnish_style == "citrus_peel"
+    assert plan_poster_fallback(herb, "minimal").garnish_style == "herb_sprig"
+    assert plan_poster_fallback(none_g, "minimal").garnish_style == "none"

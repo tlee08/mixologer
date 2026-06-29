@@ -85,3 +85,5 @@ class PosterLayoutPlan(BaseModel):
     method_heading: str = "Method"
     garnish_note: str | None = None
     emphasis: str = "balanced"
+    layout_variant: str = "side-by-side"
+    garnish_style: str = "text"

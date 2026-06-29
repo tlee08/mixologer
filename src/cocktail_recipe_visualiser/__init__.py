@@ -12,6 +12,12 @@ else:
     load_dotenv(_env)
 
 from .api import make_poster, make_poster_from_file
-from .models import CocktailRecipe, Ingredient
+from .models import CocktailRecipe, Ingredient, PosterLayoutPlan
 
-__all__ = ["CocktailRecipe", "Ingredient", "make_poster", "make_poster_from_file"]
+__all__ = [
+    "CocktailRecipe",
+    "Ingredient",
+    "PosterLayoutPlan",
+    "make_poster",
+    "make_poster_from_file",
+]

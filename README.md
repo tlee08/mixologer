@@ -45,12 +45,9 @@ Then use `use_llm=True` in the API. Falls back to deterministic planning if the 
 ## Python API
 
 ```python
-from cocktail_recipe_visualiser import make_poster_from_file, CocktailRecipe, Ingredient
+from cocktail_recipe_visualiser import make_poster, CocktailRecipe, Ingredient
+from cocktail_recipe_visualiser.planner import plan_poster_fallback
 
-# From a recipe file
-svg = make_poster_from_file("examples/margarita.json", style="minimal")
-
-# From a typed recipe (with optional LLM planning)
 recipe = CocktailRecipe(
     name="Negroni",
     glass="rocks",
@@ -59,14 +56,48 @@ recipe = CocktailRecipe(
         Ingredient(name="Campari", amount="30 ml"),
         Ingredient(name="Sweet vermouth", amount="30 ml"),
     ],
-    steps=["Stir with ice.", "Strain over a large cube.", "Garnish with orange."],
+    steps=["Stir with ice.", "Strain over a large cube.", "Express orange peel."],
     garnish="Orange peel",
 )
 
+# Deterministic (default)
 svg = make_poster(recipe, style="bauhaus")
-svg = make_poster(recipe, style="art_deco", use_llm=True)  # PydanticAI planning
-svg = make_poster(recipe, style="minimal", title_override="Summer Negroni")  # custom title
+
+# LLM-powered planning
+svg = make_poster(recipe, style="art_deco", use_llm=True)
+
+# Custom layout via plan override
+plan = plan_poster_fallback(recipe, "minimal")
+plan.emphasis = "title-heavy"       # title-heavy | visual | balanced | minimalist
+plan.layout_variant = "stacked"     # side-by-side | stacked
+svg = make_poster(recipe, style="minimal", plan=plan)
 ```
+
+### Emphasis presets
+
+| `emphasis` | Title size | Feel |
+|---|---|---|
+| `title-heavy` | 110px | Big bold title, compact body |
+| `visual` | 72px | Smaller title, larger glass presence |
+| `balanced` | 92px | Default: even proportions |
+| `minimalist` | 64px | Airy whitespace, restrained |
+
+### Layout variants
+
+| `layout_variant` | |
+|---|---|
+| `side-by-side` | Ingredients left, method right (default) |
+| `stacked` | Ingredients top, method bottom |
+
+### Garnish visuals
+
+The planner auto-detects garnish types from the recipe text:
+- `citrus_wheel` — Lime wheel, orange wheel, etc.
+- `citrus_peel` — Orange peel, lemon twist, etc.
+- `herb_sprig` — Mint sprig, basil leaves, etc.
+- `berry` — Cherry, olive, etc.
+
+A visual garnish icon is drawn next to the garnish text.
 
 ## Development
 
@@ -86,4 +117,4 @@ UV_CACHE_DIR=.uv-cache uv run pytest
 
 ## Architecture
 
-The LLM/PydanticAI layer is responsible for typed layout planning and art direction. Python owns deterministic SVG construction through reusable components.
+The LLM/PydanticAI layer produces typed `PosterLayoutPlan` data — choosing emphasis, layout variant, creative headings, and garnish style. The deterministic fallback planner works without API keys. Python owns SVG construction through reusable components that interpret plan fields into visual choices (title scale, column layout, garnish icons).

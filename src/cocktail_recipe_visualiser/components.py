@@ -88,6 +88,53 @@ def _max_chars_for_width(font_size: int, available_width: int, font_family: str)
     return max(12, math.floor(available_width / (font_size * ratio)))
 
 
+# ── emphasis-driven scaling ───────────────────────────────────────────────────
+
+_EMPHASIS_TITLE_SIZE: dict[str, int] = {
+    "title-heavy": 110,
+    "visual": 72,
+    "balanced": 92,
+    "minimalist": 64,
+}
+
+_EMPHASIS_TITLE_Y: dict[str, int] = {
+    "title-heavy": 220,
+    "visual": 180,
+    "balanced": 250,
+    "minimalist": 300,
+}
+
+_EMPHASIS_SUBTITLE_Y: dict[str, int] = {
+    "title-heavy": 300,
+    "visual": 250,
+    "balanced": 320,
+    "minimalist": 360,
+}
+
+_EMPHASIS_LIST_START_Y: dict[str, int] = {
+    "title-heavy": 1150,
+    "visual": 1200,
+    "balanced": 1230,
+    "minimalist": 1320,
+}
+
+
+def _emphasis_title_size(emp: str) -> int:
+    return _EMPHASIS_TITLE_SIZE.get(emp, 92)
+
+
+def _emphasis_title_y(emp: str) -> int:
+    return _EMPHASIS_TITLE_Y.get(emp, 250)
+
+
+def _emphasis_subtitle_y(emp: str) -> int:
+    return _EMPHASIS_SUBTITLE_Y.get(emp, 320)
+
+
+def _emphasis_list_start_y(emp: str) -> int:
+    return _EMPHASIS_LIST_START_Y.get(emp, 1230)
+
+
 # ── background ────────────────────────────────────────────────────────────────
 
 def add_background(root: Element, tokens: StyleTokens) -> None:
@@ -157,14 +204,19 @@ def add_title_block(
     root: Element, plan: PosterLayoutPlan, tokens: StyleTokens
 ) -> None:
     ml = _margin_left(tokens.frame)
+    emp = plan.emphasis
+    title_size = _emphasis_title_size(emp)
+    title_y = _emphasis_title_y(emp)
+    subtitle_y = _emphasis_subtitle_y(emp)
+
     title = SubElement(root, "text", {
-        "x": str(ml), "y": "250",
-        "fill": tokens.ink, "font-size": "92", "font-family": tokens.font_family,
+        "x": str(ml), "y": str(title_y),
+        "fill": tokens.ink, "font-size": str(title_size), "font-family": tokens.font_family,
         "font-weight": "700",
     })
     title.text = plan.title
     subtitle = SubElement(root, "text", {
-        "x": str(ml + 5), "y": "320",
+        "x": str(ml + 5), "y": str(subtitle_y),
         "fill": tokens.accent, "font-size": "34", "font-family": tokens.font_family,
     })
     subtitle.text = plan.subtitle
@@ -174,7 +226,8 @@ def add_title_block(
 
 def add_glass_icon(
     root: Element, plan: PosterLayoutPlan, tokens: StyleTokens
-) -> None:
+) -> int:
+    """Add glass silhouette. Returns the y at which the glass visual region ends."""
     glass = plan.hero_shape.lower()
     shape = GLASS_SHAPES.get(glass, GLASS_SHAPES["coupe"])
     cx = _glass_center_x(tokens.frame)
@@ -206,11 +259,13 @@ def add_glass_icon(
             "stroke": tokens.ink, "stroke-width": "10",
         })
 
+    label_y = shape["label_y"]
     label = SubElement(group, "text", {
-        "x": str(cx - 140), "y": str(shape["label_y"]),
+        "x": str(cx - 140), "y": str(label_y),
         "fill": tokens.ink, "font-size": "28", "font-family": tokens.font_family,
     })
     label.text = plan.hero_shape
+    return label_y + 50
 
 
 def _recenter_path(d: str, cx: int) -> str:
@@ -354,37 +409,137 @@ def add_recipe_sections(
     recipe: CocktailRecipe,
     plan: PosterLayoutPlan,
     tokens: StyleTokens,
-) -> None:
+) -> int:
+    """Add ingredient + method lists. Returns garnish-insertion y."""
     frame = tokens.frame
     ml = _margin_left(frame)
+    emphasis = plan.emphasis
+    layout = plan.layout_variant
 
     ingredient_lines = [f"{item.amount}  {item.name}" for item in recipe.ingredients]
     method_lines = [f"{index}. {step}" for index, step in enumerate(recipe.steps, start=1)]
 
-    col_gap = 80
-    avail_total = _content_width(frame) - col_gap
-    col_width = avail_total // 2
-    col2_x = ml + col_width + col_gap
+    avail_total = _content_width(frame)
+    start_y = max(1230, _emphasis_list_start_y(emphasis))
 
-    start_y = 1230
-
-    cy_left = add_text_list(
-        root, plan.ingredient_heading, ingredient_lines,
-        x=ml, y=start_y, tokens=tokens,
-    )
-    cy_right = add_text_list(
-        root, plan.method_heading, method_lines,
-        x=col2_x, y=start_y, tokens=tokens,
-    )
-
-    garnish_y = max(cy_left, cy_right) + 60
-
-    if plan.garnish_note:
-        available_w = POSTER_SIZE[0] - ml - _margin_right(frame)
-        max_chars = _max_chars_for_width(30, available_w, tokens.font_family)
-        _add_wrapped_text_element(
-            root, plan.garnish_note,
-            x=ml, y=garnish_y, max_chars=max_chars,
-            font_size=30, font_family=tokens.font_family,
-            fill=tokens.accent, leading=48,
+    if layout == "stacked":
+        cy = add_text_list(
+            root, plan.ingredient_heading, ingredient_lines,
+            x=ml, y=start_y, tokens=tokens,
         )
+        cy = add_text_list(
+            root, plan.method_heading, method_lines,
+            x=ml, y=cy + 30, tokens=tokens,
+        )
+    else:
+        col_gap = 80
+        col_width = (avail_total - col_gap) // 2
+        col2_x = ml + col_width + col_gap
+
+        cy_left = add_text_list(
+            root, plan.ingredient_heading, ingredient_lines,
+            x=ml, y=start_y, tokens=tokens,
+        )
+        cy_right = add_text_list(
+            root, plan.method_heading, method_lines,
+            x=col2_x, y=start_y, tokens=tokens,
+        )
+        cy = max(cy_left, cy_right)
+
+    return cy + 60
+
+
+# ── garnish callout ───────────────────────────────────────────────────────────
+
+def add_garnish_callout(
+    root: Element,
+    plan: PosterLayoutPlan,
+    tokens: StyleTokens,
+    y: int,
+) -> None:
+    """Add garnish text and optional visual garnish element."""
+    if not plan.garnish_note or plan.garnish_style == "none":
+        return
+
+    frame = tokens.frame
+    ml = _margin_left(frame)
+
+    gs = plan.garnish_style
+    group = SubElement(root, "g", {"id": "garnish-callout"})
+
+    # Visual garnish icon (left of the text)
+    icon_x = ml
+    icon_y = y - 6
+    _draw_garnish_icon(group, gs, icon_x, icon_y, tokens)
+
+    # Garnish label to the right of the icon
+    text_x = icon_x + 70
+    available_w = POSTER_SIZE[0] - text_x - _margin_right(frame)
+    max_chars = _max_chars_for_width(28, available_w, tokens.font_family)
+    _add_wrapped_text_element(
+        group, plan.garnish_note,
+        x=text_x, y=y, max_chars=max_chars,
+        font_size=28, font_family=tokens.font_family,
+        fill=tokens.accent, leading=44,
+    )
+
+
+def _draw_garnish_icon(
+    group: Element,
+    garnish_style: str,
+    cx: int,
+    cy: int,
+    tokens: StyleTokens,
+) -> None:
+    """Draw a small SVG garnish shape centered at (cx, cy)."""
+    stroke = tokens.accent
+    fill = tokens.accent + "40"  # accent at ~25% opacity
+
+    if garnish_style == "citrus_wheel":
+        SubElement(group, "circle", {
+            "cx": str(cx), "cy": str(cy), "r": "22",
+            "fill": fill, "stroke": stroke, "stroke-width": "3",
+        })
+        for angle in (0, 45, 90, 135):
+            rad = angle * 3.14159 / 180
+            dx = int(22 * (1 if angle < 90 else -1) * (0.7 if angle == 45 or angle == 135 else 1))
+            dy = int(22 * (0 if angle == 0 or angle == 90 else (1 if angle < 90 else -1)))
+            SubElement(group, "line", {
+                "x1": str(cx), "y1": str(cy),
+                "x2": str(cx + dx), "y2": str(cy - dy),
+                "stroke": stroke, "stroke-width": "2",
+            })
+    elif garnish_style == "citrus_peel":
+        SubElement(group, "path", {
+            "d": f"M{cx-20} {cy+8} Q{cx-10} {cy-15} {cx+5} {cy-8} T{cx+20} {cy-10}",
+            "fill": "none", "stroke": stroke, "stroke-width": "3",
+            "stroke-linecap": "round",
+        })
+    elif garnish_style == "herb_sprig":
+        SubElement(group, "line", {
+            "x1": str(cx), "y1": str(cy + 20), "x2": str(cx), "y2": str(cy - 15),
+            "stroke": stroke, "stroke-width": "2",
+        })
+        for lx, ly in ((cx - 8, cy - 8), (cx + 7, cy - 2), (cx - 6, cy + 8)):
+            SubElement(group, "ellipse", {
+                "cx": str(lx), "cy": str(ly),
+                "rx": "7", "ry": "4",
+                "fill": fill, "stroke": stroke, "stroke-width": "1.5",
+                "transform": f"rotate({20 if lx < cx else -20}, {lx}, {ly})",
+            })
+    elif garnish_style == "berry":
+        SubElement(group, "circle", {
+            "cx": str(cx - 6), "cy": str(cy - 2), "r": "12",
+            "fill": fill, "stroke": stroke, "stroke-width": "2",
+        })
+        SubElement(group, "circle", {
+            "cx": str(cx + 8), "cy": str(cy + 5), "r": "10",
+            "fill": fill, "stroke": stroke, "stroke-width": "2",
+        })
+        SubElement(group, "line", {
+            "x1": str(cx), "y1": str(cy - 14),
+            "x2": str(cx), "y2": str(cy - 24),
+            "stroke": stroke, "stroke-width": "2",
+        })
+    else:
+        pass  # "text" — no icon

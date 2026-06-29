@@ -7,6 +7,22 @@ from .models import CocktailRecipe, PosterLayoutPlan, PosterStyleName
 logger = logging.getLogger(__name__)
 
 
+def _detect_garnish_style(garnish: str | None) -> str:
+    """Map garnish text to a visual garnish style."""
+    if not garnish:
+        return "none"
+    lower = garnish.lower()
+    if "wheel" in lower or "slice" in lower:
+        return "citrus_wheel"
+    if "peel" in lower or "twist" in lower or "zest" in lower:
+        return "citrus_peel"
+    if "sprig" in lower or "mint" in lower or "basil" in lower or "herb" in lower:
+        return "herb_sprig"
+    if "berry" in lower or "cherry" in lower or "olive" in lower:
+        return "berry"
+    return "text"
+
+
 def plan_poster_fallback(
     recipe: CocktailRecipe,
     style: str | PosterStyleName,
@@ -24,6 +40,8 @@ def plan_poster_fallback(
         hero_shape=recipe.glass,
         garnish_note=garnish_note,
         emphasis="balanced",
+        layout_variant="side-by-side",
+        garnish_style=_detect_garnish_style(recipe.garnish),
     )
 
 
@@ -36,7 +54,19 @@ def _build_planning_agent(model: str = "deepseek:deepseek-chat"):
         instructions=(
             "You are an art director for SVG cocktail posters. "
             "Return only typed layout data matching the PosterLayoutPlan schema. "
-            "Use the exact supported style name provided. Do not write SVG."
+            "\n\nCREATIVE CHOICES:\n"
+            "- `emphasis`: 'title-heavy' (big title, compact body), "
+            "'visual' (large glass icon, small title), "
+            "'balanced' (default), "
+            "'minimalist' (lots of whitespace).\n"
+            "- `layout_variant`: 'side-by-side' (ingredients left, method right), "
+            "'stacked' (ingredients top, method below).\n"
+            "- `garnish_style`: 'citrus_wheel', 'citrus_peel', 'herb_sprig', "
+            "'berry', 'text', or 'none'. Match the garnish description.\n"
+            "- `subtitle`: a creative one-line description, not just glass name.\n"
+            "- `ingredient_heading`, `method_heading`: creative labels "
+            "(eg 'The Build', 'What You Need').\n"
+            "\nUse the exact supported style name provided. Do not write SVG."
         ),
     )
 
@@ -56,7 +86,8 @@ async def plan_poster_with_llm(
         f"Glass: {recipe.glass}. "
         f"Ingredients: {[i.model_dump() for i in recipe.ingredients]}. "
         f"Steps: {recipe.steps}. "
-        f"Garnish: {recipe.garnish or 'none'}."
+        f"Garnish: {recipe.garnish or 'none'}. "
+        f"Choose emphasis, layout_variant, garnish_style, and creative headings."
     )
     try:
         agent = _build_planning_agent(model)
